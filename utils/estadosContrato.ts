@@ -21,3 +21,9 @@ const COLORES_POR_ESTADO_CONTRATO: Record<number, string> = {
 
 export const colorEstadoContrato = (estadoContratoId?: number): string =>
   COLORES_POR_ESTADO_CONTRATO[estadoContratoId ?? 0] ?? 'secondary'
+
+/**
+ * número del contrato, igual que en el PDF del back (id 1 → CTR-000001).
+ */
+export const numeroContrato = (contratoId: number): string =>
+  `CTR-${String(contratoId).padStart(6, '0')}`

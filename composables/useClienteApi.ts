@@ -5,7 +5,7 @@ type ParametrosConsulta = Record<string, unknown>
 /**
  * Cliente de la API. Usa el cliente de nuxt-auth-sanctum, que:
  * - agrega el token (Authorization: Bearer ...)
- * - pasa por el proxy /services hacia compras-back.local
+ * - envía cada petición por el proxy /services, que la entrega a la API
  * - envía al login si la sesión venció (401)
  */
 export const useClienteApi = () => {
@@ -27,5 +27,10 @@ export const useClienteApi = () => {
   const enviar = <T>(ruta: string, datos: object = {}) =>
     clienteSanctum<RespuestaApi<T>>(ruta, { method: 'POST', body: datos })
 
-  return { obtener, crear, actualizar, eliminar, enviar }
+  // Archivos que devuelve la API (por ejemplo, un PDF); se indican el resultado (Blob) y el tipo de respuesta ('blob')
+  // acepta filtros, como el reporte de órdenes
+  const descargar = (ruta: string, parametros?: ParametrosConsulta) =>
+    clienteSanctum<Blob, 'blob'>(ruta, { method: 'GET', responseType: 'blob', query: parametros })
+
+  return { obtener, crear, actualizar, eliminar, enviar, descargar }
 }

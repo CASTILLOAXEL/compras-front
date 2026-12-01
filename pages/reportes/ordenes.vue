@@ -4,8 +4,8 @@ import type { ReporteOrdenes } from '@/types/reporte'
 
 useHead({ title: 'Reporte de órdenes' })
 
-const { obtener } = useClienteApi()
-const { error: notificarError } = useNotificacion()
+const { obtener, descargar } = useClienteApi()
+const { exito, error: notificarError } = useNotificacion()
 const { proveedores, cargarProveedores } = useCatalogosCompras()
 
 const filtros = ref({
@@ -40,7 +40,32 @@ const cargarReporte = async () => {
 
 const cantidadProveedores = computed(() => new Set(reporte.value?.resumen.map(fila => fila.proveedor_id)).size)
 
-const imprimir = () => window.print()
+// MODIFICADO: el PDF lo genera el back con los mismos filtros; se descarga o se imprime
+type AccionPdf = 'descargar' | 'imprimir'
+
+const accionEnProceso = ref<AccionPdf | null>(null)
+
+const obtenerPdf = async (accion: AccionPdf) => {
+  accionEnProceso.value = accion
+
+  try {
+    const archivo = await descargar('/api/reportes/ordenes/pdf', parametrosDelReporte())
+
+    if (accion === 'descargar') {
+      guardarArchivo(archivo, `Reporte-ordenes-${fechaDeHoy()}.pdf`)
+      exito('Reporte descargado en PDF.')
+    }
+    else {
+      imprimirArchivo(archivo)
+    }
+  }
+  catch {
+    notificarError('No se pudo generar el PDF del reporte, intente de nuevo.')
+  }
+  finally {
+    accionEnProceso.value = null
+  }
+}
 
 watchDebounced(filtros, cargarReporte, { debounce: 300, deep: true })
 
@@ -61,13 +86,26 @@ onMounted(async () => {
         </p>
       </div>
 
-      <VBtn
-        variant="tonal"
-        prepend-icon="tabler-printer"
-        @click="imprimir"
-      >
-        Imprimir
-      </VBtn>
+      <!--  los dos botones usan el PDF que genera el back con los filtros actuales -->
+      <div class="d-flex flex-wrap gap-4">
+        <VBtn
+          variant="tonal"
+          prepend-icon="tabler-printer"
+          :loading="accionEnProceso === 'imprimir'"
+          :disabled="accionEnProceso !== null"
+          @click="obtenerPdf('imprimir')"
+        >
+          Imprimir
+        </VBtn>
+        <VBtn
+          prepend-icon="tabler-file-type-pdf"
+          :loading="accionEnProceso === 'descargar'"
+          :disabled="accionEnProceso !== null"
+          @click="obtenerPdf('descargar')"
+        >
+          Descargar PDF
+        </VBtn>
+      </div>
     </div>
 
     <!-- Filtros -->
@@ -266,6 +304,7 @@ onMounted(async () => {
               <th>Número</th>
               <th>Fecha de emisión</th>
               <th>Proveedor</th>
+              <th>Solicitud</th>
               <th>Estado</th>
               <th class="text-end">
                 Total
@@ -284,6 +323,8 @@ onMounted(async () => {
               </td>
               <td>{{ formatoFecha(ordenReporte.fecha_emision) }}</td>
               <td>{{ ordenReporte.razon_social }}</td>
+              <!-- NUEVO: solicitud de origen -->
+              <td>{{ ordenReporte.solicitud_numero }}</td>
               <td>
                 <VChip
                   :color="colorEstadoOrden(ordenReporte.estado_orden_id)"

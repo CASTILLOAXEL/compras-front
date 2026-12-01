@@ -29,6 +29,11 @@ const reglaDpi = (valor: string | null) => !valor || /^\d{13}$/.test(valor) || '
 const reglaTelefono = (valor: string) => /^\d{8}$/.test(valor) || 'El teléfono debe tener 8 dígitos.'
 const reglaCorreo = (valor: string) => /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(valor) || 'Ingrese un correo válido.'
 
+const opcionesEstado = [
+  { title: 'Activo', value: true },
+  { title: 'Inactivo', value: false },
+]
+
 // Al cambiar el departamento se limpian municipio y aldea, y se cargan los municipios nuevos
 const alCambiarDepartamento = async (departamentoId: number | null) => {
   formulario.value.direccion.municipio_id = null
@@ -76,6 +81,7 @@ onMounted(async () => {
   >
     <!-- Datos generales -->
     <VCard class="mb-6">
+      <!-- encabezado vuelve a ser solo el título (se quitó el switch) -->
       <VCardItem>
         <VCardTitle>Datos del proveedor</VCardTitle>
       </VCardItem>
@@ -83,7 +89,7 @@ onMounted(async () => {
         <VRow>
           <VCol
             cols="12"
-            md="6"
+            md="4"
           >
             <AppTextField
               v-model="formulario.razon_social"
@@ -117,11 +123,17 @@ onMounted(async () => {
               :error-messages="errores.dpi"
             />
           </VCol>
-          <VCol cols="12">
-            <VSwitch
+
+          <VCol
+            cols="12"
+            md="2"
+          >
+            <AppSelect
               v-model="formulario.estado"
-              color="success"
-              :label="formulario.estado ? 'Proveedor activo' : 'Proveedor inactivo'"
+              label="Estado"
+              :items="opcionesEstado"
+              :rules="[reglaObligatoria]"
+              :error-messages="errores.estado"
             />
           </VCol>
         </VRow>

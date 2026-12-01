@@ -189,6 +189,13 @@ onMounted(async () => {
 
         <template #item.acciones="{ item }">
           <div class="d-flex justify-center gap-1">
+            <!-- NUEVO: ver el contrato y descargar su PDF -->
+            <IconBtn :to="`/contratos/${item.id}`">
+              <VIcon icon="tabler-eye" />
+              <VTooltip activator="parent">
+                Ver detalle y PDF
+              </VTooltip>
+            </IconBtn>
             <IconBtn
               v-if="!estaAnulado(item) && $can('editar contratos', 'Contrato')"
               @click="abrirEdicion(item)"

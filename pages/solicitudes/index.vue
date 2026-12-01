@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { Orden } from '@/types/orden'
 import type { Solicitud } from '@/types/solicitud'
+import DialogoGenerarOrden from '@/components/ordenes/DialogoGenerarOrden.vue'
 import DialogoSolicitud from '@/components/solicitudes/DialogoSolicitud.vue'
 
 useHead({ title: 'Solicitudes' })
 
-const { eliminar } = useClienteApi()
+const { obtener, eliminar } = useClienteApi()
 const { exito, error: notificarError } = useNotificacion()
 const { centrosCosto, cargarCentrosCosto } = useCatalogosSolicitud()
 
@@ -35,6 +37,12 @@ const encabezados = [
 
 const esBorrador = (solicitud: Solicitud) => solicitud.estado_solicitud_id === ESTADOS_SOLICITUD.BORRADOR
 
+// La solicitud espera la decisión del aprobador
+const estaEnAprobacion = (solicitud: Solicitud) => solicitud.estado_solicitud_id === ESTADOS_SOLICITUD.EN_APROBACION
+
+// NUEVO: la solicitud aprobada está lista para generar su orden de compra
+const estaAprobada = (solicitud: Solicitud) => solicitud.estado_solicitud_id === ESTADOS_SOLICITUD.APROBADA
+
 // Crear o editar en el diálogo
 const mostrarDialogo = ref(false)
 const solicitudEnEdicion = ref<Solicitud | null>(null)
@@ -49,9 +57,40 @@ const abrirEdicion = (solicitud: Solicitud) => {
   mostrarDialogo.value = true
 }
 
-// Al crear se abre el detalle para agregar los ítems; al editar solo se refresca la tablaconst alGuardarSolicitud = async (solicitud: Solicitud) => {
+// Al crear o editar se abre el detalle en modo edición, para trabajar los ítems
 const alGuardarSolicitud = async (solicitud: Solicitud) => {
-  await navigateTo(`/solicitudes/${solicitud.id}`)
+  await navigateTo(`/solicitudes/${solicitud.id}?modo=editar`)
+}
+
+// NUEVO: generar la orden desde el listado.
+// El listado no trae los ítems, así que primero se pide la solicitud completa y luego se abre el diálogo.
+const solicitudParaOrden = ref<Solicitud | null>(null)
+const mostrarDialogoOrden = ref(false)
+const solicitudCargandoId = ref<number | null>(null)
+
+const abrirGenerarOrden = async (solicitud: Solicitud) => {
+  solicitudCargandoId.value = solicitud.id
+
+  try {
+    const respuesta = await obtener<Solicitud>(`/api/solicitudes/${solicitud.id}`)
+
+    solicitudParaOrden.value = respuesta.data
+
+    // Se espera a que el diálogo reciba la solicitud antes de abrirlo, para que arme sus renglones
+    await nextTick()
+    mostrarDialogoOrden.value = true
+  }
+  catch (error) {
+    notificarError(mensajeDeError(error))
+  }
+  finally {
+    solicitudCargandoId.value = null
+  }
+}
+
+// NUEVO: generada la orden, se abre su detalle
+const alGenerarOrden = async (orden: Orden) => {
+  await navigateTo(`/ordenes/${orden.id}`)
 }
 
 // Eliminar con confirmación (solo en borrador)
@@ -194,13 +233,47 @@ onMounted(cargarCentrosCosto)
         </template>
 
         <template #item.acciones="{ item }">
-          <div class="d-flex justify-center gap-1">
-            <IconBtn :to="`/solicitudes/${item.id}`">
+          <div class="d-flex justify-center align-center gap-1">
+            <!-- El aprobador ve "Revisar" en las solicitudes que esperan su decisión -->
+            <IconBtn
+              v-if="estaEnAprobacion(item) && $can('aprobar solicitudes', 'Solicitud')"
+              :to="`/solicitudes/${item.id}`"
+            >
+              <VIcon
+                icon="tabler-edit"
+                color="warning"
+              />
+              <VTooltip activator="parent">
+                Revisar: aprobar o rechazar
+              </VTooltip>
+            </IconBtn>
+
+            <!-- En los demás casos, el ojito solo muestra la información -->
+            <IconBtn
+              v-else
+              :to="`/solicitudes/${item.id}`"
+            >
               <VIcon icon="tabler-eye" />
               <VTooltip activator="parent">
                 Ver detalle e ítems
               </VTooltip>
             </IconBtn>
+
+            <!-- : Compras genera la orden de las solicitudes aprobadas -->
+            <VBtn
+              v-if="estaAprobada(item) && $can('generar ordenes', 'Orden')"
+              size="small"
+              variant="tonal"
+              color="success"
+              prepend-icon="tabler-file-dollar"
+              :loading="solicitudCargandoId === item.id"
+              @click="abrirGenerarOrden(item)"
+            >
+              <VTooltip activator="parent">
+                Generar orden de compra
+              </VTooltip>
+            </VBtn>
+
             <IconBtn
               v-if="esBorrador(item) && $can('editar solicitudes', 'Solicitud')"
               @click="abrirEdicion(item)"
@@ -244,6 +317,14 @@ onMounted(cargarCentrosCosto)
       v-model="mostrarDialogo"
       :solicitud="solicitudEnEdicion"
       @guardada="alGuardarSolicitud"
+    />
+
+    <!--  solo se monta para quien puede generar órdenes y con una solicitud ya cargada -->
+    <DialogoGenerarOrden
+      v-if="solicitudParaOrden && $can('generar ordenes', 'Orden')"
+      v-model="mostrarDialogoOrden"
+      :solicitud="solicitudParaOrden"
+      @generada="alGenerarOrden"
     />
 
     <DialogoConfirmacion

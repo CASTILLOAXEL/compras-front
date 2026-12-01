@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { Orden } from '@/types/orden'
 import type { Solicitud } from '@/types/solicitud'
-import DialogoGenerarOrden from '@/components/ordenes/DialogoGenerarOrden.vue'
 import HistorialSolicitud from '@/components/solicitudes/HistorialSolicitud.vue'
 import TablaItems from '@/components/solicitudes/TablaItems.vue'
+
+//  se quitaron los imports de Orden y DialogoGenerarOrden (la orden se genera desde el listado)
 
 useHead({ title: 'Detalle de solicitud' })
 
@@ -29,7 +29,16 @@ const cargarSolicitud = async () => {
 
 const esBorrador = computed(() => solicitud.value?.estado_solicitud_id === ESTADOS_SOLICITUD.BORRADOR)
 const estaEnAprobacion = computed(() => solicitud.value?.estado_solicitud_id === ESTADOS_SOLICITUD.EN_APROBACION)
-const estaAprobada = computed(() => solicitud.value?.estado_solicitud_id === ESTADOS_SOLICITUD.APROBADA) // NUEVO
+
+// Modo de la pantalla. El ojito abre en lectura; el lápiz abre con ?modo=editar
+const modoEdicion = computed(() => ruta.query.modo === 'editar')
+
+// Solo se modifica en modo edición y mientras la solicitud está en borrador
+const esEditable = computed(() => modoEdicion.value && esBorrador.value)
+
+// Cambiar de modo sin salir de la pantalla
+const activarEdicion = () => navigateTo({ query: { modo: 'editar' } })
+const terminarEdicion = () => navigateTo({ query: {} })
 
 const procesando = ref(false)
 
@@ -44,6 +53,7 @@ const enviarAAprobacion = async () => {
     solicitud.value = respuesta.data
     exito(respuesta.message)
     mostrarConfirmacionEnvio.value = false
+    await terminarEdicion()
   }
   catch (error) {
     notificarError(mensajeDeError(error))
@@ -94,13 +104,6 @@ const confirmarDecision = async () => {
   }
 }
 
-// generar la orden de compra y abrir su detalle
-const mostrarDialogoOrden = ref(false)
-
-const alGenerarOrden = async (orden: Orden) => {
-  await navigateTo(`/ordenes/${orden.id}`)
-}
-
 onMounted(cargarSolicitud)
 </script>
 
@@ -126,11 +129,39 @@ onMounted(cargarSolicitud)
           >
             {{ solicitud.estado_solicitud?.nombre }}
           </VChip>
+          <VChip
+            v-if="esEditable"
+            color="warning"
+            size="small"
+            label
+            prepend-icon="tabler-pencil"
+          >
+            Editando
+          </VChip>
         </div>
 
         <div class="d-flex flex-wrap gap-4">
           <VBtn
-            v-if="esBorrador && $can('enviar solicitudes', 'Solicitud')"
+            v-if="esBorrador && !modoEdicion && $can('editar solicitudes', 'Solicitud')"
+            variant="tonal"
+            prepend-icon="tabler-pencil"
+            @click="activarEdicion"
+          >
+            Editar
+          </VBtn>
+
+          <VBtn
+            v-if="esEditable"
+            variant="tonal"
+            color="secondary"
+            prepend-icon="tabler-check"
+            @click="terminarEdicion"
+          >
+            Terminar edición
+          </VBtn>
+
+          <VBtn
+            v-if="esEditable && $can('enviar solicitudes', 'Solicitud')"
             prepend-icon="tabler-send"
             @click="mostrarConfirmacionEnvio = true"
           >
@@ -155,15 +186,7 @@ onMounted(cargarSolicitud)
             </VBtn>
           </template>
 
-          <!-- la solicitud aprobada genera su orden de compra -->
-          <VBtn
-            v-if="estaAprobada && $can('generar ordenes', 'Orden')"
-            color="success"
-            prepend-icon="tabler-file-dollar"
-            @click="mostrarDialogoOrden = true"
-          >
-            Generar orden de compra
-          </VBtn>
+          <!--  se quitó "Generar orden de compra"; ahora está en las acciones del listado -->
 
           <!-- enlace a la orden ya generada -->
           <VBtn
@@ -235,6 +258,7 @@ onMounted(cargarSolicitud)
             :detalles="solicitud.detalles ?? []"
             :total-estimado="solicitud.total_estimado ?? 0"
             :es-borrador="esBorrador"
+            :editable="esEditable"
             @actualizada="cargarSolicitud"
           />
         </VCol>
@@ -290,11 +314,8 @@ onMounted(cargarSolicitud)
           </VCardText>
         </VCard>
       </VDialog>
-      <DialogoGenerarOrden
-        v-model="mostrarDialogoOrden"
-        :solicitud="solicitud"
-        @generada="alGenerarOrden"
-      />
+
+      <!-- : se quitó DialogoGenerarOrden; ahora vive en el listado -->
     </template>
 
     <VCard

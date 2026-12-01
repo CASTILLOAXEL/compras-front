@@ -149,7 +149,12 @@ const eliminarProveedor = async () => {
         @update:options="alCambiarOpciones"
       >
         <template #item.razon_social="{ item }">
-          <span class="font-weight-medium text-high-emphasis">{{ item.razon_social }}</span>
+          <NuxtLink
+            :to="`/proveedores/${item.id}`"
+            class="font-weight-medium"
+          >
+            {{ item.razon_social }}
+          </NuxtLink>
         </template>
 
         <template #item.ubicacion="{ item }">
@@ -168,6 +173,12 @@ const eliminarProveedor = async () => {
 
         <template #item.acciones="{ item }">
           <div class="d-flex justify-center gap-1">
+            <IconBtn :to="`/proveedores/${item.id}`">
+              <VIcon icon="tabler-eye" />
+              <VTooltip activator="parent">
+                Ver detalle
+              </VTooltip>
+            </IconBtn>
             <IconBtn
               v-if="$can('editar proveedores', 'Proveedor')"
               :to="`/proveedores/${item.id}/editar`"

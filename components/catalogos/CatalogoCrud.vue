@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAbility } from '@casl/vue'
 import { VForm } from 'vuetify/components/VForm'
 import type { CampoCatalogo, RegistroCatalogo } from '@/types/catalogo'
 
@@ -16,6 +17,15 @@ const props = defineProps<Props>()
 
 const { crear, actualizar, eliminar } = useClienteApi()
 const { exito, error: notificarError } = useNotificacion()
+
+const permisos = useAbility()
+
+const puedeCrear = computed(() => permisos.can(`crear ${props.permiso}`, props.sujeto))
+const puedeEditar = computed(() => permisos.can(`editar ${props.permiso}`, props.sujeto))
+const puedeEliminar = computed(() => permisos.can(`eliminar ${props.permiso}`, props.sujeto))
+
+const tieneAcciones = computed(() => puedeEditar.value || puedeEliminar.value)
+const esSoloConsulta = computed(() => !puedeCrear.value && !tieneAcciones.value)
 
 // Listado con filtros
 const filtros = ref({
@@ -37,11 +47,10 @@ const opcionesEstado = [
   { title: 'Inactivos', value: false },
 ]
 
-// Las columnas salen de los campos; se ordena por nombre
 const encabezados = computed(() => [
   ...props.campos.map(campo => ({ title: campo.etiqueta, key: campo.clave, sortable: campo.clave === 'nombre' })),
   { title: 'Estado', key: 'estado', sortable: false },
-  { title: 'Acciones', key: 'acciones', sortable: false, align: 'center' as const },
+  ...(tieneAcciones.value ? [{ title: 'Acciones', key: 'acciones', sortable: false, align: 'center' as const }] : []),
 ])
 
 // En los campos de selección, la tabla muestra el texto de la opción y no el id
@@ -63,7 +72,6 @@ const guardando = ref(false)
 const abrirFormulario = (registro?: RegistroCatalogo) => {
   const valores: Record<string, unknown> = { estado: registro?.estado ?? true }
 
-  // MODIFICADO: sin paréntesis en el parámetro (regla arrow-parens)
   props.campos.forEach(campo => {
     valores[campo.clave] = registro?.[campo.clave] ?? null
   })
@@ -74,7 +82,7 @@ const abrirFormulario = (registro?: RegistroCatalogo) => {
   mostrarDialogo.value = true
 }
 
-// NUEVO: el botón Agregar abre el formulario vacío (sin recibir el evento del clic)
+// El botón Agregar abre el formulario vacío (sin recibir el evento del clic)
 const abrirNuevo = () => abrirFormulario()
 
 const reglasDelCampo = (campo: CampoCatalogo): Regla[] => {
@@ -153,17 +161,27 @@ const eliminarRegistro = async () => {
   <div>
     <div class="d-flex flex-wrap justify-space-between align-center gap-4 mb-6">
       <div>
-        <h4 class="text-h4 mb-1">
-          {{ titulo }}
-        </h4>
+        <div class="d-flex align-center gap-3 mb-1">
+          <h4 class="text-h4">
+            {{ titulo }}
+          </h4>
+          <VChip
+            v-if="esSoloConsulta"
+            size="small"
+            color="secondary"
+            label
+            prepend-icon="tabler-eye"
+          >
+            Solo consulta
+          </VChip>
+        </div>
         <p class="mb-0">
           {{ descripcion }}
         </p>
       </div>
 
-      <!-- MODIFICADO: llama a abrirNuevo, sin paréntesis (regla v-on-function-call) -->
       <VBtn
-        v-if="$can(`crear ${permiso}`, sujeto)"
+        v-if="puedeCrear"
         prepend-icon="tabler-plus"
         @click="abrirNuevo"
       >
@@ -232,7 +250,7 @@ const eliminarRegistro = async () => {
         <template #item.acciones="{ item }">
           <div class="d-flex justify-center gap-1">
             <IconBtn
-              v-if="$can(`editar ${permiso}`, sujeto)"
+              v-if="puedeEditar"
               @click="abrirFormulario(item)"
             >
               <VIcon icon="tabler-pencil" />
@@ -241,7 +259,7 @@ const eliminarRegistro = async () => {
               </VTooltip>
             </IconBtn>
             <IconBtn
-              v-if="$can(`eliminar ${permiso}`, sujeto)"
+              v-if="puedeEliminar"
               @click="confirmarEliminacion(item)"
             >
               <VIcon

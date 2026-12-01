@@ -26,6 +26,8 @@ if (isMobile)
       </NuxtLayout>
 
       <ScrollToTop />
+
+      <NotificacionGlobal />
     </VApp>
   </VLocaleProvider>
 </template>

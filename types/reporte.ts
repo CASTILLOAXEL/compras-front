@@ -14,6 +14,7 @@ export interface OrdenReporte {
   estado_orden_id: number
   estado: string
   razon_social: string
+  solicitud_numero: string //  solicitud que originó la orden
   total: number
 }
 

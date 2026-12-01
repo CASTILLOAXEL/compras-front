@@ -49,6 +49,7 @@ export interface Orden {
   proveedor_id: number
   estado_orden_id: number
   total?: number
+  recepciones_count?: number // NUEVO: cantidad de entregas (solo en el listado)
   proveedor?: Proveedor
   estado_orden?: EstadoOrdenCatalogo
   solicitud?: {

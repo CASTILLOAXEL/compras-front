@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useAbility } from '@casl/vue'
 import type { Paginado } from '@/types/api'
 import type { CampoCatalogo, OpcionSeleccion, TipoProducto } from '@/types/catalogo'
 
 useHead({ title: 'Productos y servicios' })
 
 const { obtener } = useClienteApi()
+const { error: notificarError } = useNotificacion()
+const permisos = useAbility()
 
 const tiposProducto = ref<OpcionSeleccion[]>([])
 
@@ -14,11 +17,21 @@ const campos = computed<CampoCatalogo[]>(() => [
   { clave: 'tipo_producto_id', etiqueta: 'Tipo', tipo: 'seleccion', obligatorio: true, opciones: tiposProducto.value },
 ])
 
-onMounted(async () => {
-  const respuesta = await obtener<Paginado<TipoProducto>>('/api/tipos_producto', { 'page[size]': 100, 'sort': 'nombre' })
+const cargarTiposProducto = async () => {
+  if (!permisos.can('ver tipo productos', 'TipoProducto'))
+    return
 
-  tiposProducto.value = respuesta.data.data.map(tipo => ({ title: tipo.nombre, value: tipo.id }))
-})
+  try {
+    const respuesta = await obtener<Paginado<TipoProducto>>('/api/tipos_producto', { 'page[size]': 100, 'sort': 'nombre' })
+
+    tiposProducto.value = respuesta.data.data.map(tipo => ({ title: tipo.nombre, value: tipo.id }))
+  }
+  catch (error) {
+    notificarError(mensajeDeError(error))
+  }
+}
+
+onMounted(cargarTiposProducto)
 </script>
 
 <template>

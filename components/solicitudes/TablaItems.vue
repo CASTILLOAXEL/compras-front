@@ -7,6 +7,7 @@ interface Props {
   detalles: SolicitudDetalle[]
   totalEstimado: number
   esBorrador: boolean
+  editable: boolean
 }
 
 const props = defineProps<Props>()
@@ -46,6 +47,11 @@ const limpiarFormulario = () => {
   errores.value = {}
   refFormulario.value?.resetValidation()
 }
+
+watch(() => props.editable, esEditable => {
+  if (!esEditable)
+    limpiarFormulario()
+})
 
 // El ítem a editar se carga en el mismo formulario de arriba
 const editarItem = (detalle: SolicitudDetalle) => {
@@ -132,10 +138,13 @@ onMounted(cargarCatalogosItems)
       <VCardSubtitle v-if="!esBorrador">
         Los ítems solo se pueden modificar mientras la solicitud está en borrador.
       </VCardSubtitle>
+      <VCardSubtitle v-else-if="!editable">
+        Modo lectura. Para modificar los ítems use el botón Editar.
+      </VCardSubtitle>
     </VCardItem>
 
     <!-- Formulario para agregar o editar un ítem sin recargar la página -->
-    <VCardText v-if="esBorrador && $can('crear solicitud detalles', 'SolicitudDetalle')">
+    <VCardText v-if="editable && $can('crear solicitud detalles', 'SolicitudDetalle')">
       <VForm
         ref="refFormulario"
         @submit.prevent="guardarItem"
@@ -245,7 +254,7 @@ onMounted(cargarCatalogosItems)
             Subtotal
           </th>
           <th
-            v-if="esBorrador"
+            v-if="editable"
             class="text-center"
           >
             Acciones
@@ -272,7 +281,7 @@ onMounted(cargarCatalogosItems)
             {{ formatoQuetzales(subtotalItem(detalle)) }}
           </td>
           <td
-            v-if="esBorrador"
+            v-if="editable"
             class="text-center"
           >
             <IconBtn
@@ -301,10 +310,10 @@ onMounted(cargarCatalogosItems)
 
         <tr v-if="!detalles.length">
           <td
-            colspan="6"
+            colspan="editable ? 6 : 5"
             class="text-center py-6"
           >
-            Aún no hay ítems. Agregue el primero con el formulario de arriba.
+            {{ editable ? 'Aún no hay ítems. Agregue el primero con el formulario de arriba.' : 'Esta solicitud aún no tiene ítems.' }}
           </td>
         </tr>
       </tbody>
